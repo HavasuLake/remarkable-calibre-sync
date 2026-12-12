@@ -1,0 +1,8 @@
+{
+    "id": "calibre-sync",
+    "name": "Calibre sync",
+    "loadsBackend": false,
+    "entry": "/Main.qml",
+    "supportsScaling": true,
+    "canHaveMultipleFrontends": false
+}
