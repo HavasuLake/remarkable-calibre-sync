@@ -48,7 +48,6 @@ FORMATS="epub pdf"
 LIBRARY_FOLDER="Calibre"
 KOREADER_DIR="/home/root/Calibre"
 DELETE_REMOVED="yes"
-LANGUAGE="en"
 if [ "$mode" = request ]; then
   # Read and remove the request first, so the path unit does not fire again.
   req="$(head -n 1 "$RUN_DIR/request" 2>/dev/null)"
@@ -62,52 +61,29 @@ fi
 CALIBRE_URL="${CALIBRE_URL%/}"
 
 # ---------------------------------------------------------------- messages
-# t <key> [args...]: one line of text in LANGUAGE (nl or en).
+# t <key> [args...]: one line of text.
 t() {
   k="$1"; shift
-  if [ "$LANGUAGE" = nl ]; then
-    case "$k" in
-      noconfig) m="Nog niet ingesteld: vul $CONFIG in." ;;
-      busy) m="Er loopt al een sync." ;;
-      shelves) m="Verbinden met Calibre-Web ..." ;;
-      noshelf) m="Shelf \"%s\" niet gevonden. Gevonden: %s" ;;
-      list) m="Shelf \"%s\" ophalen ..." ;;
-      neterr) m="Calibre-Web niet bereikbaar (%s). Zit je op hetzelfde netwerk?" ;;
-      autherr) m="Inloggen bij Calibre-Web lukt niet: kijk gebruikersnaam en wachtwoord na." ;;
-      checkok) m="Verbinding werkt. Shelf \"%s\" heeft %s boek(en)." ;;
-      down) m="Downloaden %s/%s: %s" ;;
-      apply) m="Bibliotheek bijwerken ..." ;;
-      nothing) m="Alles is al bij (%s boek(en) op de shelf)." ;;
-      added) m="%s nieuw" ;;
-      removed) m="%s verwijderd" ;;
-      kept) m="%s bewaard (met aantekeningen)" ;;
-      failed) m="%s mislukt" ;;
-      noformat) m="%s zonder bruikbaar formaat" ;;
-      restart) m="%s. De interface herstart om ze te tonen ..." ;;
-      *) m="$k" ;;
-    esac
-  else
-    case "$k" in
-      noconfig) m="Not set up yet: fill in $CONFIG." ;;
-      busy) m="A sync is already running." ;;
-      shelves) m="Connecting to Calibre-Web ..." ;;
-      noshelf) m="Shelf \"%s\" not found. Found: %s" ;;
-      list) m="Reading shelf \"%s\" ..." ;;
-      neterr) m="Cannot reach Calibre-Web (%s). Are you on the same network?" ;;
-      autherr) m="Calibre-Web refused the login: check user name and password." ;;
-      checkok) m="Connection works. Shelf \"%s\" has %s book(s)." ;;
-      down) m="Downloading %s/%s: %s" ;;
-      apply) m="Updating the library ..." ;;
-      nothing) m="Everything is up to date (%s book(s) on the shelf)." ;;
-      added) m="%s new" ;;
-      removed) m="%s removed" ;;
-      kept) m="%s kept (has notes)" ;;
-      failed) m="%s failed" ;;
-      noformat) m="%s without a usable format" ;;
-      restart) m="%s. Restarting the interface to show them ..." ;;
-      *) m="$k" ;;
-    esac
-  fi
+  case "$k" in
+    noconfig) m="Not set up yet: open Settings in the app." ;;
+    busy) m="A sync is already running." ;;
+    shelves) m="Connecting to Calibre-Web ..." ;;
+    noshelf) m="Shelf \"%s\" not found. Found: %s" ;;
+    list) m="Reading shelf \"%s\" ..." ;;
+    neterr) m="Cannot reach Calibre-Web (%s). Are you on the same network?" ;;
+    autherr) m="Calibre-Web refused the login: check user name and password." ;;
+    checkok) m="Connection works. Shelf \"%s\" has %s book(s)." ;;
+    down) m="Downloading %s/%s: %s" ;;
+    apply) m="Updating the library ..." ;;
+    nothing) m="Everything is up to date (%s book(s) on the shelf)." ;;
+    added) m="%s new" ;;
+    removed) m="%s removed" ;;
+    kept) m="%s kept (has notes)" ;;
+    failed) m="%s failed" ;;
+    noformat) m="%s without a usable format" ;;
+    restart) m="%s. Restarting the interface to show them ..." ;;
+    *) m="$k" ;;
+  esac
   # shellcheck disable=SC2059
   printf "$m\n" "$@"
 }

@@ -14,7 +14,7 @@ in AppLoad. Like Calibre-Web's Kobo sync, but for the reMarkable.
 - epub is preferred, pdf is used when a book has no epub. Other formats are skipped.
 - Nothing runs in the background: it syncs only when you tap the button.
 - Set up on the reMarkable itself: address, login and shelf are filled in in the app.
-- Works on your home network; no cloud involved. The app speaks English or Dutch.
+- Works on your home network; no cloud involved.
 
 ## What you need
 

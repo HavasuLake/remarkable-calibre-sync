@@ -1,7 +1,7 @@
 # calibre-sync settings. On the reMarkable this file lives at
 #   /home/root/.local/share/calibre-sync/config
 # The app writes it for you: open "Calibre sync" and tap Settings. The app sets the
-# address, login, shelf, removing and language; the rest you can change here.
+# address, login, shelf and removing; the rest you can change here.
 
 # Address of Calibre-Web, as you open it in a browser on your home network.
 CALIBRE_URL="http://192.168.1.10:8083"
@@ -27,6 +27,3 @@ KOREADER_DIR="/home/root/Calibre"
 #      or highlighted in it (then it stays, as your own document).
 # no:  never remove anything.
 DELETE_REMOVED="yes"
-
-# Language of the app and the messages: nl or en.
-LANGUAGE="en"

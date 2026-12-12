@@ -22,7 +22,6 @@ Rectangle {
     property string page: "main"        // main | settings
     property string configText: ""
     property bool loaded: false
-    property bool nl: false
     property string url: ""
     property string user: ""
     property string password: ""
@@ -38,7 +37,6 @@ Rectangle {
     property string message: ""
     property real sentAt: 0
 
-    function tr(n, e) { return nl ? n : e }
 
     // ---- files (XMLHttpRequest on file://)
     function read(path, cb) {
@@ -84,7 +82,6 @@ Rectangle {
     function loadConfig() {
         read(dataDir + "/config", function(c) {
             configText = c
-            nl = value(c, "LANGUAGE") === "nl"
             url = value(c, "CALIBRE_URL")
             user = value(c, "CALIBRE_USER")
             password = value(c, "CALIBRE_PASSWORD")
@@ -121,14 +118,13 @@ Rectangle {
         c = setValue(c, "CALIBRE_PASSWORD", fPass.text)
         c = setValue(c, "CALIBRE_SHELF", fShelf.text.trim())
         c = setValue(c, "DELETE_REMOVED", sDelete.checked ? "yes" : "no")
-        c = setValue(c, "LANGUAGE", nl ? "nl" : "en")
         configText = c
         url = u; user = fUser.text.trim(); password = fPass.text; shelf = fShelf.text.trim()
         deleteRemoved = sDelete.checked
         fUrl.text = u
         if (!configured) {
             state_ = "error"
-            message = tr("Vul in elk geval het adres en de shelf in.", "Fill in at least the address and the shelf.")
+            message = "Fill in at least the address and the shelf."
         }
         // Test only once the file is written.
         write(dataDir + "/config", c, function() { if (root.configured) root.request("check") })
@@ -138,8 +134,8 @@ Rectangle {
         if (working) return
         job = what
         state_ = "waiting"
-        message = what === "check" ? tr("Verbinding testen ...", "Testing the connection ...")
-                                   : tr("Sync starten ...", "Starting sync ...")
+        message = what === "check" ? "Testing the connection ..."
+                                   : "Starting sync ..."
         sentAt = Date.now()
         write(runDir + "/status", "waiting\n" + message + "\n", function() {
             root.write(root.runDir + "/request", what + "\n")
@@ -165,10 +161,8 @@ Rectangle {
                 if (Date.now() - root.sentAt > 8000) {
                     poll.stop()
                     root.state_ = "nohelper"
-                    root.message = root.tr("De sync-hulp draait niet. Start opnieuw via tripletap, " +
-                                           "of voer start.sh opnieuw uit (zie de README).",
-                                           "The sync helper is not running. Restart via tripletap, " +
-                                           "or run start.sh again (see the README).")
+                    root.message = "The sync helper is not running. Restart via tripletap, " +
+                                           "or run start.sh again (see the README)."
                 }
             })
         }
@@ -264,7 +258,7 @@ Rectangle {
         anchors.margins: 3 * root.u
         width: 34 * root.u
         height: 9 * root.u
-        label: root.tr("Toetsenbord weg", "Hide keyboard")
+        label: "Hide keyboard"
         onClicked: { root.forceActiveFocus(); Qt.inputMethod.hide() }
     }
 
@@ -274,7 +268,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.margins: 8 * root.u
         anchors.topMargin: 10 * root.u
-        text: root.page === "settings" ? root.tr("Instellingen", "Settings") : "Calibre sync"
+        text: root.page === "settings" ? "Settings" : "Calibre sync"
         font.pixelSize: 7 * root.u
         font.bold: true
         color: "black"
@@ -301,7 +295,7 @@ Rectangle {
         Btn {
             width: parent.width
             height: 16 * root.u
-            label: root.working ? root.tr("Bezig ...", "Syncing ...") : root.tr("Boeken syncen", "Sync books")
+            label: root.working ? "Syncing ..." : "Sync books"
             enabledB: root.configured && !root.working
             onClicked: root.request("sync")
         }
@@ -322,12 +316,12 @@ Rectangle {
             visible: root.lastTime !== "" && root.state_ === "idle"
             font.pixelSize: 3.4 * root.u
             color: "#333333"
-            text: root.tr("Laatste sync: ", "Last sync: ") + root.lastTime + "\n" + root.lastText
+            text: "Last sync: " + root.lastTime + "\n" + root.lastText
         }
 
         Btn {
             width: 40 * root.u
-            label: root.tr("Instellingen", "Settings")
+            label: "Settings"
             enabledB: !root.working
             onClicked: root.openSettings()
         }
@@ -342,10 +336,8 @@ Rectangle {
         wrapMode: Text.Wrap
         font.pixelSize: 3 * root.u
         color: "#555555"
-        text: root.tr("Nieuwe boeken komen in de map \"" + root.folder + "\" van je bibliotheek en, onder hun titel, " +
-                      "in de Calibre-map van KOReader. Komt er iets bij, dan herstart de interface even.",
-                      "New books go to the \"" + root.folder + "\" folder in your library and, under their title, " +
-                      "to the Calibre folder for KOReader. When something changes, the interface restarts briefly.")
+        text: "New books go to the \"" + root.folder + "\" folder in your library and, under their title, " +
+                      "to the Calibre folder for KOReader. When something changes, the interface restarts briefly."
     }
 
     // ---- settings page (kept in the top half: the keyboard covers the bottom)
@@ -362,7 +354,7 @@ Rectangle {
         Field {
             id: fUrl
             width: settings.width
-            label: root.tr("Adres van Calibre-Web", "Calibre-Web address")
+            label: "Calibre-Web address"
             placeholder: "http://192.168.1.10:8083"
             inputHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
         }
@@ -372,13 +364,13 @@ Rectangle {
             Field {
                 id: fUser
                 width: (settings.width - 4 * root.u) / 2
-                label: root.tr("Gebruikersnaam", "User name")
+                label: "User name"
                 inputHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
             }
             Field {
                 id: fPass
                 width: (settings.width - 4 * root.u) / 2
-                label: root.tr("Wachtwoord", "Password")
+                label: "Password"
                 echoMode: TextInput.Password
                 inputHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
             }
@@ -386,7 +378,7 @@ Rectangle {
         Field {
             id: fShelf
             width: settings.width
-            label: root.tr("Shelf (naam of nummer)", "Shelf (name or number)")
+            label: "Shelf (name or number)"
             placeholder: "reMarkable"
         }
 
@@ -396,22 +388,11 @@ Rectangle {
                 width: 36 * root.u; height: Math.max(8 * root.u, implicitHeight)
                 verticalAlignment: Text.AlignVCenter
                 wrapMode: Text.Wrap
-                text: root.tr("Van de shelf gehaald: ook hier weg", "Taken off the shelf: remove here too")
+                text: "Taken off the shelf: remove here too"
                 font.pixelSize: 3.4 * root.u; color: "black"
             }
-            Choice { id: sDelete; property bool checked: true; anchors.verticalCenter: parent.verticalCenter; label: root.tr("Ja", "Yes"); on: checked; onClicked: checked = true }
-            Choice { label: root.tr("Nee", "No"); anchors.verticalCenter: parent.verticalCenter; on: !sDelete.checked; onClicked: sDelete.checked = false }
-        }
-        Row {
-            spacing: 3 * root.u
-            Text {
-                width: 36 * root.u; height: 8 * root.u
-                verticalAlignment: Text.AlignVCenter
-                text: root.tr("Taal", "Language")
-                font.pixelSize: 3.4 * root.u; color: "black"
-            }
-            Choice { label: "Nederlands"; width: 21 * root.u; anchors.verticalCenter: parent.verticalCenter; on: root.nl; onClicked: root.nl = true }
-            Choice { label: "English"; width: 21 * root.u; anchors.verticalCenter: parent.verticalCenter; on: !root.nl; onClicked: root.nl = false }
+            Choice { id: sDelete; property bool checked: true; anchors.verticalCenter: parent.verticalCenter; label: "Yes"; on: checked; onClicked: checked = true }
+            Choice { label: "No"; anchors.verticalCenter: parent.verticalCenter; on: !sDelete.checked; onClicked: sDelete.checked = false }
         }
 
         Text {
@@ -429,13 +410,13 @@ Rectangle {
             Btn {
                 width: 46 * root.u
                 primary: true
-                label: root.tr("Opslaan en testen", "Save and test")
+                label: "Save and test"
                 enabledB: !root.working
                 onClicked: root.saveSettings()
             }
             Btn {
                 width: 30 * root.u
-                label: root.tr("Terug", "Back")
+                label: "Back"
                 enabledB: root.configured && !root.working
                 onClicked: { Qt.inputMethod.hide(); root.state_ = "idle"; root.message = ""; root.page = "main" }
             }
@@ -445,10 +426,8 @@ Rectangle {
             wrapMode: Text.Wrap
             font.pixelSize: 2.8 * root.u
             color: "#555555"
-            text: root.tr("Het wachtwoord staat alleen op deze reMarkable, in " + root.dataDir + "/config. " +
-                          "Overige instellingen (formaten, mappen) staan ook in dat bestand.",
-                          "The password is only stored on this reMarkable, in " + root.dataDir + "/config. " +
-                          "More settings (formats, folders) are in that file too.")
+            text: "The password is only stored on this reMarkable, in " + root.dataDir + "/config. " +
+                          "More settings (formats, folders) are in that file too."
         }
     }
 }

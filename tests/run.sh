@@ -37,7 +37,6 @@ CALIBRE_USER="anna"
 CALIBRE_PASSWORD='geheim:&é'
 CALIBRE_SHELF="remarkable"
 KOREADER_DIR="$tmp/books"
-LANGUAGE="nl"
 CONF
 
 sync() { PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --no-restart "$@"; }
@@ -49,11 +48,11 @@ docs() { grep -l '"DocumentType"' "$tmp"/xochitl/*.metadata 2>/dev/null | wc -l 
 
 echo "--- check"
 out="$(sync --check 2>&1 || true)"; echo "$out"
-check "check finds shelf by name (public suffix, case, paging)" grep -q 'heeft 3 boek' <<<"$out"
+check "check finds shelf by name (public suffix, case, paging)" grep -q 'has 3 book' <<<"$out"
 
 echo "--- first sync"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "3 new, 1 without format" grep -q '3 nieuw, 1 zonder bruikbaar formaat' <<<"$out"
+check "3 new, 1 without format" grep -q '3 new, 1 without a usable format' <<<"$out"
 check "3 documents in library" [ "$(docs)" = 3 ]
 check "folder Calibre exists" grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata
 folder="$(basename "$(grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata)" .metadata)"
@@ -65,11 +64,11 @@ check "no author, no dash" test -L "$tmp/books/No author.epub"
 check "link points to library file" grep -q '^PK' "$tmp/books/No author.epub"
 check "content says epub" grep -q "\"fileType\": \"epub\"" "$tmp"/xochitl/*.content
 check "status file done" [ "$(head -n 1 "$tmp/run/status")" = done ]
-check "last result written" grep -q '3 nieuw' "$tmp/data/last-result.txt"
+check "last result written" grep -q '3 new' "$tmp/data/last-result.txt"
 
 echo "--- second sync: nothing to do"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "up to date" grep -q 'Alles is al bij (3 boek' <<<"$out"
+check "up to date" grep -q 'Everything is up to date (3 book' <<<"$out"
 
 echo "--- remove two books; one has a highlight"
 avond="$(awk -F '\t' '$1 == "u-11" { print $2 }' "$tmp/data/state.tsv")"
@@ -83,7 +82,7 @@ s["books"].append({"id": 15, "uuid": "u-15", "title": "Nieuw", "authors": ["C"],
 json.dump(d, open(sys.argv[1], "w"))
 PY
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "1 new, 1 removed, 1 kept" grep -q '1 nieuw, 1 verwijderd, 1 bewaard' <<<"$out"
+check "1 new, 1 removed, 1 kept" grep -q '1 new, 1 removed, 1 kept' <<<"$out"
 check "removed book gone from library and KOReader" [ ! -e "$tmp/books/No author.epub" ]
 check "kept book still there" test -f "$tmp/xochitl/$avond.metadata"
 check "kept book no longer managed" bash -c "! grep -q '^u-11' '$tmp/data/state.tsv'"
@@ -93,7 +92,7 @@ echo "--- deleted on the reMarkable while still on the shelf: comes back"
 nieuw="$(awk -F '\t' '$1 == "u-15" { print $2 }' "$tmp/data/state.tsv")"
 rm -f "$tmp/xochitl/$nieuw".*
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "re-added" grep -q '1 nieuw' <<<"$out"
+check "re-added" grep -q '1 new' <<<"$out"
 check "one link only" [ "$(ls "$tmp/books" | grep -c '^Nieuw')" = 1 ]
 
 echo "--- folder deleted: a new one is made"
@@ -110,23 +109,23 @@ check "new folder" [ "$(grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata | w
 echo "--- requests from the app"
 echo check > "$tmp/run/request"
 out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request 2>&1 || true)"; echo "$out" | tail -n 1
-check "check request runs a check" grep -q 'Verbinding werkt' <<<"$out"
+check "check request runs a check" grep -q 'Connection works' <<<"$out"
 check "request removed" [ ! -e "$tmp/run/request" ]
 echo sync > "$tmp/run/request"
 out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request --no-restart 2>&1 || true)"; echo "$out" | tail -n 1
-check "sync request runs a sync" grep -q 'Alles is al bij' <<<"$out"
+check "sync request runs a sync" grep -q 'Everything is up to date' <<<"$out"
 check "config made private" [ "$(stat -c %a "$tmp/data/config")" = 600 ]
 
 echo "--- errors"
 sed -i 's/^CALIBRE_PASSWORD=.*/CALIBRE_PASSWORD="fout"/' "$tmp/data/config"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "wrong password explained" grep -q 'Inloggen bij Calibre-Web lukt niet' <<<"$out"
+check "wrong password explained" grep -q 'Calibre-Web refused the login' <<<"$out"
 sed -i "s/^CALIBRE_PASSWORD=.*/CALIBRE_PASSWORD='geheim:\&é'/; s/^CALIBRE_SHELF=.*/CALIBRE_SHELF=\"Bestaat niet\"/" "$tmp/data/config"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "unknown shelf lists the shelves" grep -q 'Gevonden: Gelezen, To read, reMarkable (Public)' <<<"$out"
+check "unknown shelf lists the shelves" grep -q 'Found: Gelezen, To read, reMarkable (Public)' <<<"$out"
 sed -i "s#^CALIBRE_URL=.*#CALIBRE_URL=\"http://127.0.0.1:1\"#" "$tmp/data/config"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
-check "unreachable explained" grep -q 'niet bereikbaar' <<<"$out"
+check "unreachable explained" grep -q 'Cannot reach Calibre-Web' <<<"$out"
 check "error in status" [ "$(head -n 1 "$tmp/run/status")" = error ]
 check "lock released" [ ! -d "$tmp/run/lock" ]
 
