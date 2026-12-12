@@ -1,0 +1,31 @@
+# calibre-sync settings. On the reMarkable this file lives at
+#   /home/root/.local/share/calibre-sync/config
+# install.sh asks for the first four and writes it for you.
+
+# Address of Calibre-Web, as you open it in a browser on your home network.
+CALIBRE_URL="http://192.168.1.10:8083"
+
+# Your Calibre-Web login. Leave both empty if anonymous browsing is on.
+CALIBRE_USER=""
+CALIBRE_PASSWORD=""
+
+# The shelf to sync: its name (as shown in Calibre-Web) or its number
+# (the number at the end of the shelf's address, e.g. .../shelf/3).
+CALIBRE_SHELF="reMarkable"
+
+# Formats to look for, best first. The reMarkable and KOReader read epub and pdf.
+FORMATS="epub pdf"
+
+# Folder in the reMarkable library for the books (made if it does not exist).
+LIBRARY_FOLDER="Calibre"
+
+# Folder where KOReader finds the same books under "Title - Author.epub".
+KOREADER_DIR="/home/root/Calibre"
+
+# yes: a book you take off the shelf is removed from the reMarkable too, unless you wrote
+#      or highlighted in it (then it stays, as your own document).
+# no:  never remove anything.
+DELETE_REMOVED="yes"
+
+# Language of the app and the messages: nl or en.
+LANGUAGE="en"
