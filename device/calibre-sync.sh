@@ -96,7 +96,7 @@ t() {
     added) m="%s new" ;;
     removed) m="%s removed" ;;
     kept) m="%s kept (has notes)" ;;
-    failed) m="%s failed" ;;
+    failed) m="%s failed (details: calibre-sync/sync.log)" ;;
     noformat) m="%s without a usable format" ;;
     renamed) m="Folder renamed to \"%s\"" ;;
     restart) m="%s. Restarting the interface to show it ..." ;;
@@ -114,6 +114,7 @@ status() {  # status busy|done|error <message>
 
 finish() {  # finish done|error <message>: status + persistent result, then exit
   status "$1" "$2"
+  log "$1: $2"
   if [ "$mode" = sync ]; then
     mkdir -p "$DATA_DIR"
     printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$2" "$1" > "$RESULT"
@@ -125,6 +126,9 @@ finish() {  # finish done|error <message>: status + persistent result, then exit
 }
 
 # ---------------------------------------------------------------- helpers
+LOG="$DATA_DIR/sync.log"           # details of the last run, for when something fails
+log() { echo "$(date '+%H:%M:%S') $*" >> "$LOG"; }
+
 # base64 of stdin. Not every reMarkable has base64, openssl or od, so the last resort is
 # plain awk (byte values from a lookup table, in the C locale so a byte is a character).
 b64() {
@@ -316,6 +320,7 @@ if ! mkdir "$RUN_DIR/lock" 2>/dev/null; then
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"
 touch "$STATE"
+: > "$LOG"; log "calibre-sync $mode"
 
 if [ -z "$CALIBRE_URL" ] || [ -z "$CALIBRE_SHELF" ]; then finish error "$(t noconfig)"; fi
 if [ -n "$CALIBRE_USER" ] && [ -z "$enc" ]; then finish error "$(t encerr)"; fi
@@ -374,14 +379,20 @@ while IFS='	' read -r uuid title author fmt href; do
   status busy "$(t down "$i" "$todo" "$title")"
   out="$WORK/files/$uuid.$fmt"
   if fetch "$href" "$out" && [ -s "$out" ]; then
-    # An epub is a zip file and starts with "PK", a pdf with "%PDF".
-    magic="$(head -c 4 "$out")"
+    # An epub is a zip file and starts with "PK", a pdf with "%PDF". Read the start with
+    # the shell itself: not every reMarkable has "head -c".
+    magic=""
+    IFS= read -r magic < "$out" 2>/dev/null
     case "$fmt:$magic" in
       epub:PK*|pdf:%PDF*) printf '%s\t%s\t%s\t%s\n' "$uuid" "$title" "$author" "$fmt" >> "$WORK/got.tsv" ;;
-      *) failed=$((failed + 1)); rm -f "$out" ;;
+      *) failed=$((failed + 1))
+         log "not a $fmt file: $title ($(wc -c < "$out" | tr -d ' ') bytes, starts with: $(printf '%s' "$magic" | tr -cd '[:print:]' | cut -c1-40))"
+         rm -f "$out" ;;
     esac
   else
-    failed=$((failed + 1)); rm -f "$out"
+    failed=$((failed + 1))
+    log "download failed: $title ($href): $(tr '\n' ' ' < "$WORK/err" | cut -c1-200)"
+    rm -f "$out"
   fi
 done < "$WORK/new.tsv"
 touch "$WORK/got.tsv"
@@ -411,8 +422,7 @@ fi
 added="$(wc -l < "$WORK/got.tsv" | tr -d ' ')"
 if [ "$added" = 0 ] && [ ! -s "$WORK/gone.tsv" ] && [ "$renamed" = 0 ]; then
   # Nothing to change in the library; still drop state lines whose document is gone for good.
-  msg="$(t nothing "$total")"
-  [ "$failed" -gt 0 ] && msg="$msg $(t failed "$failed")."
+  if [ "$failed" -gt 0 ]; then msg="$(t failed "$failed")."; else msg="$(t nothing "$total")"; fi
   [ "$noformat" -gt 0 ] && msg="$msg $(t noformat "$noformat")."
   finish done "$msg"
 fi

@@ -12,6 +12,11 @@ mkdir -p "$tmp/bin"
 for a in $(busybox --list); do ln -sf "$(command -v busybox)" "$tmp/bin/$a"; done
 # Like on some reMarkables: no base64, od or openssl, so the login is encoded in awk.
 rm -f "$tmp/bin/base64" "$tmp/bin/od" "$tmp/bin/openssl"
+# ... and a head without -c.
+rm -f "$tmp/bin/head"
+printf '#!%s sh\ncase "$1" in -c*) echo "head: invalid option -- c" >&2; exit 1 ;; esac\nexec %s head "$@"\n' \
+  "$(command -v busybox)" "$(command -v busybox)" > "$tmp/bin/head"
+chmod +x "$tmp/bin/head"
 # WGET=gnu tests with GNU wget instead of busybox wget (some systems have that).
 [ "${WGET:-}" = gnu ] && ln -sf "$(command -v wget)" "$tmp/bin/wget"
 
