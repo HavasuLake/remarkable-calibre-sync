@@ -10,6 +10,8 @@ trap 'kill "$srv" 2>/dev/null || true; rm -rf "$tmp"' EXIT
 command -v busybox >/dev/null || { echo "busybox is needed (apt install busybox)"; exit 1; }
 mkdir -p "$tmp/bin"
 for a in $(busybox --list); do ln -sf "$(command -v busybox)" "$tmp/bin/$a"; done
+# Like on some reMarkables: no base64, od or openssl, so the login is encoded in awk.
+rm -f "$tmp/bin/base64" "$tmp/bin/od" "$tmp/bin/openssl"
 # WGET=gnu tests with GNU wget instead of busybox wget (some systems have that).
 [ "${WGET:-}" = gnu ] && ln -sf "$(command -v wget)" "$tmp/bin/wget"
 

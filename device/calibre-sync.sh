@@ -88,6 +88,7 @@ t() {
     list) m="Reading shelf \"%s\" ..." ;;
     neterr) m="Cannot reach Calibre-Web (%s). Are you on the same network?" ;;
     autherr) m="Calibre-Web refused the login: check user name and password." ;;
+    encerr) m="Could not prepare the login on this device (base64 failed)." ;;
     checkok) m="Connection works. Shelf \"%s\" has %s book(s)." ;;
     down) m="Downloading %s/%s: %s" ;;
     apply) m="Updating the library ..." ;;
@@ -124,17 +125,26 @@ finish() {  # finish done|error <message>: status + persistent result, then exit
 }
 
 # ---------------------------------------------------------------- helpers
-# base64 of stdin, in awk (not every reMarkable has a base64 command).
+# base64 of stdin. Not every reMarkable has base64, openssl or od, so the last resort is
+# plain awk (byte values from a lookup table, in the C locale so a byte is a character).
 b64() {
-  od -An -v -tu1 | awk '
-    BEGIN { a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" }
-    { for (i = 1; i <= NF; i++) b[n++] = $i }
+  if command -v base64 >/dev/null 2>&1; then base64 | tr -d '\n'; echo; return; fi
+  if command -v openssl >/dev/null 2>&1; then openssl base64 -A; echo; return; fi
+  LC_ALL=C awk '
+    BEGIN {
+      a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+      for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
+      RS = "\001"   # read everything at once (credentials have no \001)
+    }
+    { s = s $0 }
     END {
-      for (i = 0; i < n; i += 3) {
-        x = b[i] * 65536 + (i + 1 < n ? b[i + 1] : 0) * 256 + (i + 2 < n ? b[i + 2] : 0)
+      n = length(s)
+      for (i = 1; i <= n; i += 3) {
+        b1 = ord[substr(s, i, 1)]; b2 = (i + 1 <= n) ? ord[substr(s, i + 1, 1)] : 0; b3 = (i + 2 <= n) ? ord[substr(s, i + 2, 1)] : 0
+        x = b1 * 65536 + b2 * 256 + b3
         o = o substr(a, int(x / 262144) % 64 + 1, 1) substr(a, int(x / 4096) % 64 + 1, 1)
-        o = o (i + 1 < n ? substr(a, int(x / 64) % 64 + 1, 1) : "=")
-        o = o (i + 2 < n ? substr(a, x % 64 + 1, 1) : "=")
+        o = o (i + 1 <= n ? substr(a, int(x / 64) % 64 + 1, 1) : "=")
+        o = o (i + 2 <= n ? substr(a, x % 64 + 1, 1) : "=")
       }
       print o
     }'
@@ -142,7 +152,8 @@ b64() {
 
 AUTH=""
 if [ -n "$CALIBRE_USER" ]; then
-  AUTH="Authorization: Basic $(printf '%s:%s' "$CALIBRE_USER" "$CALIBRE_PASSWORD" | b64)"
+  enc="$(printf '%s:%s' "$CALIBRE_USER" "$CALIBRE_PASSWORD" | b64)"
+  AUTH="Authorization: Basic $enc"
 fi
 
 # fetch <path or url> <outfile>: 0 when it worked; on failure the reason is in $WORK/err.
@@ -307,6 +318,7 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 touch "$STATE"
 
 if [ -z "$CALIBRE_URL" ] || [ -z "$CALIBRE_SHELF" ]; then finish error "$(t noconfig)"; fi
+if [ -n "$CALIBRE_USER" ] && [ -z "$enc" ]; then finish error "$(t encerr)"; fi
 
 # 1. Which shelf?
 status busy "$(t shelves)"
