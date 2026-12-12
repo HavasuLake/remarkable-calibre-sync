@@ -48,8 +48,7 @@ Description=Sync books from a Calibre-Web shelf
 
 [Service]
 Type=oneshot
-ExecStartPre=/bin/rm -f $run/request
-ExecStart=/bin/sh $dir/calibre-sync.sh
+ExecStart=/bin/sh $dir/calibre-sync.sh --from-request
 UNIT
 cat > /run/systemd/system/calibre-sync.path <<UNIT
 [Unit]

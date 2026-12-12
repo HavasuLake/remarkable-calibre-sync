@@ -107,6 +107,16 @@ PY
 sync >/dev/null 2>&1
 check "new folder" [ "$(grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata | wc -l)" = 1 ]
 
+echo "--- requests from the app"
+echo check > "$tmp/run/request"
+out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request 2>&1 || true)"; echo "$out" | tail -n 1
+check "check request runs a check" grep -q 'Verbinding werkt' <<<"$out"
+check "request removed" [ ! -e "$tmp/run/request" ]
+echo sync > "$tmp/run/request"
+out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request --no-restart 2>&1 || true)"; echo "$out" | tail -n 1
+check "sync request runs a sync" grep -q 'Alles is al bij' <<<"$out"
+check "config made private" [ "$(stat -c %a "$tmp/data/config")" = 600 ]
+
 echo "--- errors"
 sed -i 's/^CALIBRE_PASSWORD=.*/CALIBRE_PASSWORD="fout"/' "$tmp/data/config"
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1

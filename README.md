@@ -3,7 +3,7 @@
 Get the books from one **Calibre-Web shelf** onto your **reMarkable**, with a sync button
 in AppLoad. Like Calibre-Web's Kobo sync, but for the reMarkable.
 
-<img src="docs/screenshot.png" width="360" alt="The Calibre sync app">
+<img src="docs/screenshot.png" width="720" alt="The Calibre sync app: the sync button and the settings">
 
 - Every book on the shelf lands in the normal **reMarkable library**, in a folder
   (default `Calibre`), and in a **KOReader** folder (default `/home/root/Calibre`) as
@@ -13,11 +13,8 @@ in AppLoad. Like Calibre-Web's Kobo sync, but for the reMarkable.
   `DELETE_REMOVED="no"` to never remove anything.)
 - epub is preferred, pdf is used when a book has no epub. Other formats are skipped.
 - Nothing runs in the background: it syncs only when you tap the button.
-- Works on your home network; no cloud involved.
-
-*Nederlands:* zet de boeken van één Calibre-Web-shelf op je reMarkable, met een
-sync-knop in AppLoad. Ze komen in de gewone bibliotheek (map "Calibre") én in een map voor
-KOReader. Zet `LANGUAGE="nl"` in de instellingen voor een Nederlandstalige app.
+- Set up on the reMarkable itself: address, login and shelf are filled in in the app.
+- Works on your home network; no cloud involved. The app speaks English or Dutch.
 
 ## What you need
 
@@ -41,17 +38,22 @@ cd remarkable-calibre-sync
 ./install.sh root@192.168.1.23  # or over wifi
 ```
 
-The first time it asks for the Calibre-Web address, your login and the shelf name, and
-writes them to `/home/root/.local/share/calibre-sync/config` on the reMarkable (readable
-by root only). It then tests the connection and restarts the interface once.
+This copies the app and the scripts and restarts the interface once.
 
-Open **Calibre sync** in AppLoad and tap **Sync books**. When books were added or
-removed, the interface restarts after a few seconds so the library shows them.
+Then, on the reMarkable, open **Calibre sync** in AppLoad. The first time it shows the
+settings: fill in the Calibre-Web address (e.g. `http://192.168.1.10:8083`), your login
+and the shelf, and tap **Save and test**. It tells you right away whether it can reach
+Calibre-Web and how many books are on the shelf; if the shelf name is wrong, it lists the
+shelves it found.
 
-All settings are explained in [config.example](config.example). To change them later:
+Back on the main screen, tap **Sync books**. When books were added or removed, the
+interface restarts after a few seconds so the library shows them.
+
+The settings are stored in `/home/root/.local/share/calibre-sync/config` (readable by root
+only). A few extra settings (formats, folder names) are only in that file; see
+[config.example](config.example). Test from the command line with:
 
 ```sh
-ssh root@<reMarkable> vi /home/root/.local/share/calibre-sync/config
 ssh root@<reMarkable> sh /home/root/.local/share/calibre-sync/calibre-sync.sh --check
 ```
 
@@ -80,7 +82,7 @@ Options: `--check` only tests the connection and counts the books on the shelf;
 ## How it works
 
 ```
-AppLoad app ──writes──> /run/calibre-sync/request
+AppLoad app ──writes──> /run/calibre-sync/request  ("sync" or "check")
                                │  (systemd path unit)
                                ▼
                         calibre-sync.sh ──OPDS + basic auth──> Calibre-Web
@@ -91,8 +93,8 @@ AppLoad app ──writes──> /run/calibre-sync/request
 ```
 
 - The app never goes on the network itself (network calls from an AppLoad app can crash
-  the interface). It only writes a request file and reads the progress from
-  `/run/calibre-sync/status`. For that the interface needs `QML_XHR_ALLOW_FILE_READ` and
+  the interface). It only writes the config and a request file, and reads the progress
+  from `/run/calibre-sync/status`. For that the interface needs `QML_XHR_ALLOW_FILE_READ` and
   `QML_XHR_ALLOW_FILE_WRITE`, which `start.sh` sets with a systemd drop-in in `/run`.
 - `calibre-sync.sh` is plain `sh` with `wget`, `awk` and `sed`, all on the reMarkable
   already (busybox and GNU wget both work). It finds the shelf in `/opds/shelfindex` (by

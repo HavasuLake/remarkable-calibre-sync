@@ -12,6 +12,8 @@
 #   calibre-sync.sh               sync now, restart the interface if something changed
 #   calibre-sync.sh --no-restart  sync now, never restart the interface
 #   calibre-sync.sh --check       only test the connection and the shelf
+#   calibre-sync.sh --from-request  what the app asked for in $RUN_DIR/request
+#                                   ("sync" or "check"; used by the systemd unit)
 #
 # Uses only what the reMarkable has on board: sh, wget, awk, sed.
 set -u
@@ -31,7 +33,8 @@ for a in "$@"; do
   case "$a" in
     --no-restart) restart=no ;;
     --check) mode=check ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    --from-request) mode=request ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -46,7 +49,16 @@ LIBRARY_FOLDER="Calibre"
 KOREADER_DIR="/home/root/Calibre"
 DELETE_REMOVED="yes"
 LANGUAGE="en"
-[ -f "$CONFIG" ] && . "$CONFIG"
+if [ "$mode" = request ]; then
+  # Read and remove the request first, so the path unit does not fire again.
+  req="$(head -n 1 "$RUN_DIR/request" 2>/dev/null)"
+  rm -f "$RUN_DIR/request"
+  case "$req" in check*) mode=check ;; *) mode=sync ;; esac
+fi
+if [ -f "$CONFIG" ]; then
+  chmod 600 "$CONFIG" 2>/dev/null  # it holds a password; the app may have written it
+  . "$CONFIG"
+fi
 CALIBRE_URL="${CALIBRE_URL%/}"
 
 # ---------------------------------------------------------------- messages

@@ -1,6 +1,7 @@
 # calibre-sync settings. On the reMarkable this file lives at
 #   /home/root/.local/share/calibre-sync/config
-# install.sh asks for the first four and writes it for you.
+# The app writes it for you: open "Calibre sync" and tap Settings. The app sets the
+# address, login, shelf, removing and language; the rest you can change here.
 
 # Address of Calibre-Web, as you open it in a browser on your home network.
 CALIBRE_URL="http://192.168.1.10:8083"
