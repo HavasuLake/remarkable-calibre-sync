@@ -48,8 +48,10 @@ the shelf and the folder name for the library (`Calibre` unless you change it), 
 Calibre-Web and how many books are on the shelf; if the shelf name is wrong, it lists the
 shelves it found.
 
-Back on the main screen, tap **Sync books**. When books were added or removed, the
-interface restarts after a few seconds so the library shows them.
+Back on the main screen, tap **Sync books**. When books were added or removed, a
+**Restart now** button appears: the library only shows the changes after the interface
+restarts, and the restart runs the moment you tap it. (An automatic restart a few seconds
+later turned out to wait for the next tap anyway, because the tablet idles in between.)
 
 The settings are stored in `/home/root/.local/share/calibre-sync/config` (readable by root
 only). A few extra settings (formats, the KOReader folder) are only in that file; see
@@ -78,6 +80,7 @@ If you tap the button and the app says the sync helper is not running, this is w
 ssh root@<reMarkable> sh /home/root/.local/share/calibre-sync/calibre-sync.sh
 ```
 
+From the command line the interface restarts right away when something changed.
 Options: `--check` only tests the connection and counts the books on the shelf;
 `--no-restart` never restarts the interface.
 

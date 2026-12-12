@@ -131,6 +131,20 @@ check "request removed" [ ! -e "$tmp/run/request" ]
 echo sync > "$tmp/run/request"
 out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request --no-restart 2>&1 || true)"; echo "$out" | tail -n 1
 check "sync request runs a sync" grep -q 'Everything is up to date' <<<"$out"
+python3 - "$tmp/shelf.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["shelves"][2]["books"].append({"id": 18, "uuid": "u-18", "title": "Achttien", "authors": [], "formats": ["epub"]})
+json.dump(d, open(sys.argv[1], "w"))
+PY
+echo sync > "$tmp/run/request"
+out="$(CALIBRE_SYNC_RESTART_CMD="touch $tmp/restarted" PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request 2>&1 || true)"; echo "$out" | tail -n 1
+check "app sync with changes asks for a restart" grep -q 'Tap Restart' <<<"$out"
+check "status says restart-needed" [ "$(sed -n 3p "$tmp/run/status")" = restart-needed ]
+check "no restart by itself" [ ! -e "$tmp/restarted" ]
+echo restart > "$tmp/run/request"
+CALIBRE_SYNC_RESTART_CMD="touch $tmp/restarted" PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request >/dev/null 2>&1
+check "restart request restarts right away" [ -e "$tmp/restarted" ]
 check "config made private" [ "$(stat -c %a "$tmp/data/config")" = 600 ]
 
 echo "--- without KOReader: library only"
@@ -156,7 +170,7 @@ json.dump(d, open(sys.argv[1], "w"))
 PY
 out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
 check "book without link removed" grep -q '1 removed' <<<"$out"
-check "state still readable" [ "$(grep -c '^u-' "$tmp/data/state.tsv")" = 2 ]
+check "state still readable" [ "$(grep -c '^u-' "$tmp/data/state.tsv")" = 3 ]
 
 echo "--- errors"
 sed -i 's/^CALIBRE_PASSWORD=.*/CALIBRE_PASSWORD="fout"/' "$tmp/data/config"

@@ -36,6 +36,7 @@ Rectangle {
     property string job: ""             // sync | check
     property string message: ""
     property real sentAt: 0
+    property bool needRestart: false    // books changed; the library shows them after a restart
 
 
     // ---- files (XMLHttpRequest on file://)
@@ -136,9 +137,10 @@ Rectangle {
     function request(what) {
         if (working) return
         job = what
+        if (what !== "restart") needRestart = false
         state_ = "waiting"
         message = what === "check" ? "Testing the connection ..."
-                                   : "Starting sync ..."
+                : what === "restart" ? "Restarting the interface ..." : "Starting sync ..."
         sentAt = Date.now()
         write(runDir + "/status", "waiting\n" + message + "\n", function() {
             root.write(root.runDir + "/request", what + "\n")
@@ -160,8 +162,7 @@ Rectangle {
                     if (s !== "busy") {
                         poll.stop()
                         if (root.job === "sync") root.loadConfig()
-                        // The sync restarts the interface; that waits until no app is open.
-                        if (s === "done" && l[2] === "restart") closeSoon.start()
+                        root.needRestart = s === "done" && l[2] === "restart-needed"
                     }
                     return
                 }
@@ -175,8 +176,6 @@ Rectangle {
             })
         }
     }
-
-    Timer { id: closeSoon; interval: 2500; onTriggered: root.close() }
 
     Component.onCompleted: {
         loadConfig()
@@ -317,7 +316,7 @@ Rectangle {
         Btn {
             width: parent.width
             height: 16 * root.u
-            label: root.working ? "Syncing ..." : "Sync books"
+            label: root.working ? (root.job === "restart" ? "Restarting ..." : "Syncing ...") : "Sync books"
             enabledB: root.configured && !root.working
             onClicked: root.request("sync")
         }
@@ -330,6 +329,16 @@ Rectangle {
             font.bold: root.state_ === "error" || root.state_ === "nohelper"
             color: "black"
             text: root.message
+        }
+
+        Btn {
+            visible: root.needRestart
+            width: parent.width
+            height: 14 * root.u
+            primary: true
+            label: "Restart now"
+            enabledB: !root.working
+            onClicked: root.request("restart")
         }
 
         Text {
@@ -359,8 +368,8 @@ Rectangle {
         font.pixelSize: 3 * root.u
         color: "#555555"
         text: "New books go to the \"" + root.folder + "\" folder in your library and, if KOReader is " +
-                      "installed, under their title to its Calibre folder. When something changes, " +
-                      "the app closes and the interface restarts briefly."
+                      "installed, under their title to its Calibre folder. New books show up in the " +
+                      "library after a restart of the interface (the Restart button)."
     }
 
     // ---- settings page (kept in the top half: the keyboard covers the bottom)

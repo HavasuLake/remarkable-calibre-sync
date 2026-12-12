@@ -14,7 +14,7 @@
 #   calibre-sync.sh --no-restart  sync now, never restart the interface
 #   calibre-sync.sh --check       only test the connection and the shelf
 #   calibre-sync.sh --from-request  what the app asked for in $RUN_DIR/request
-#                                   ("sync" or "check"; used by the systemd unit)
+#                                   ("sync", "check" or "restart"; used by the systemd unit)
 #
 # Uses only what the reMarkable has on board: sh, wget, awk, sed.
 set -u
@@ -30,6 +30,7 @@ WORK="$DATA_DIR/work"
 
 mode=sync
 restart=yes
+from_app=no
 for a in "$@"; do
   case "$a" in
     --no-restart) restart=no ;;
@@ -54,7 +55,10 @@ if [ "$mode" = request ]; then
   # Read and remove the request first, so the path unit does not fire again.
   req="$(head -n 1 "$RUN_DIR/request" 2>/dev/null)"
   rm -f "$RUN_DIR/request"
-  case "$req" in check*) mode=check ;; *) mode=sync ;; esac
+  # A sync from the app never restarts by itself: the app offers a Restart button, and
+  # the restart then runs right away. (A delayed restart only happened at the next tap:
+  # the tablet idles in between.)
+  case "$req" in check*) mode=check ;; restart*) mode=restart ;; *) mode=sync; restart=no; from_app=yes ;; esac
 fi
 if [ -f "$CONFIG" ]; then
   chmod 600 "$CONFIG" 2>/dev/null  # it holds a password; the app may have written it
@@ -99,7 +103,8 @@ t() {
     failed) m="%s failed (details: calibre-sync/sync.log)" ;;
     noformat) m="%s without a usable format" ;;
     renamed) m="Folder renamed to \"%s\"" ;;
-    restart) m="%s. The app closes and the interface restarts to show the changes ..." ;;
+    restart) m="%s. Restarting the interface to show the changes ..." ;;
+    needrestart) m="%s. Tap Restart to show the changes in your library." ;;
     *) m="$k" ;;
   esac
   # shellcheck disable=SC2059
@@ -303,10 +308,18 @@ JSON
 }
 
 restart_ui() {
+  if [ -n "${CALIBRE_SYNC_RESTART_CMD:-}" ]; then sh -c "$CALIBRE_SYNC_RESTART_CMD"; return; fi  # tests
   if [ -x /home/root/xovi/start ]; then /home/root/xovi/start >/dev/null 2>&1
   else systemctl restart xochitl
   fi
 }
+
+if [ "$mode" = restart ]; then
+  mkdir -p "$RUN_DIR"
+  printf 'busy\n%s\n\n' "Restarting the interface ..." > "$RUN_DIR/status"
+  restart_ui
+  exit 0
+fi
 
 # ---------------------------------------------------------------- start
 mkdir -p "$DATA_DIR" "$RUN_DIR"
@@ -497,15 +510,23 @@ msg=""
 [ "$failed" -gt 0 ] && msg="${msg:+$msg, }$(t failed "$failed")"
 [ "$noformat" -gt 0 ] && msg="${msg:+$msg, }$(t noformat "$noformat")"
 
-if [ "$restart" = yes ] && { [ "$added" -gt 0 ] || [ "$removed" -gt 0 ] || [ "$renamed" = 1 ]; }; then
-  msg="$(t restart "$msg")"
-  # "restart" tells the app to close itself: the interface only restarts once no app is open.
-  status done "$msg" restart
+changed=no
+{ [ "$added" -gt 0 ] || [ "$removed" -gt 0 ] || [ "$renamed" = 1 ]; } && changed=yes
+if [ "$changed" = yes ] && [ "$from_app" = yes ]; then
+  # The app shows a Restart button for this.
+  msg="$(t needrestart "$msg")"
+  status done "$msg" restart-needed
   mkdir -p "$DATA_DIR"
   printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$msg" done > "$RESULT"
   rm -rf "$WORK"; rmdir "$RUN_DIR/lock" 2>/dev/null
-  # Give the app a moment to show the message and close.
-  sleep 4
+  exit 0
+fi
+if [ "$changed" = yes ] && [ "$restart" = yes ]; then
+  msg="$(t restart "$msg")"
+  status done "$msg"
+  mkdir -p "$DATA_DIR"
+  printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$msg" done > "$RESULT"
+  rm -rf "$WORK"; rmdir "$RUN_DIR/lock" 2>/dev/null
   restart_ui
   exit 0
 fi
