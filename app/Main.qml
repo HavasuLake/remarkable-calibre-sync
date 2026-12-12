@@ -157,7 +157,12 @@ Rectangle {
                 if (s === "busy" || s === "done" || s === "error") {
                     root.state_ = s
                     root.message = l[1] || ""
-                    if (s !== "busy") { poll.stop(); if (root.job === "sync") root.loadConfig() }
+                    if (s !== "busy") {
+                        poll.stop()
+                        if (root.job === "sync") root.loadConfig()
+                        // The sync restarts the interface; that waits until no app is open.
+                        if (s === "done" && l[2] === "restart") closeSoon.start()
+                    }
                     return
                 }
                 // Still our own "waiting": is anyone picking up the request?
@@ -170,6 +175,8 @@ Rectangle {
             })
         }
     }
+
+    Timer { id: closeSoon; interval: 2500; onTriggered: root.close() }
 
     Component.onCompleted: {
         loadConfig()
@@ -353,7 +360,7 @@ Rectangle {
         color: "#555555"
         text: "New books go to the \"" + root.folder + "\" folder in your library and, if KOReader is " +
                       "installed, under their title to its Calibre folder. When something changes, " +
-                      "the interface restarts briefly."
+                      "the app closes and the interface restarts briefly."
     }
 
     // ---- settings page (kept in the top half: the keyboard covers the bottom)

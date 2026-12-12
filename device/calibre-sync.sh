@@ -99,16 +99,16 @@ t() {
     failed) m="%s failed (details: calibre-sync/sync.log)" ;;
     noformat) m="%s without a usable format" ;;
     renamed) m="Folder renamed to \"%s\"" ;;
-    restart) m="%s. Restarting the interface to show it ..." ;;
+    restart) m="%s. The app closes and the interface restarts to show the changes ..." ;;
     *) m="$k" ;;
   esac
   # shellcheck disable=SC2059
   printf "$m\n" "$@"
 }
 
-status() {  # status busy|done|error <message>
+status() {  # status busy|done|error <message> [restart]
   mkdir -p "$RUN_DIR"
-  printf '%s\n%s\n' "$1" "$2" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  printf '%s\n%s\n%s\n' "$1" "$2" "${3:-}" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
   echo "$2" >&2
 }
 
@@ -499,12 +499,13 @@ msg=""
 
 if [ "$restart" = yes ] && { [ "$added" -gt 0 ] || [ "$removed" -gt 0 ] || [ "$renamed" = 1 ]; }; then
   msg="$(t restart "$msg")"
-  status done "$msg"
+  # "restart" tells the app to close itself: the interface only restarts once no app is open.
+  status done "$msg" restart
   mkdir -p "$DATA_DIR"
   printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$msg" done > "$RESULT"
   rm -rf "$WORK"; rmdir "$RUN_DIR/lock" 2>/dev/null
-  # Give the app a moment to show the message; the restart closes it.
-  sleep 3
+  # Give the app a moment to show the message and close.
+  sleep 4
   restart_ui
   exit 0
 fi
