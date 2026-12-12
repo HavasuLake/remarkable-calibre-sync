@@ -101,7 +101,7 @@ Rectangle {
     }
 
     function openSettings() {
-        fUrl.text = url; fUser.text = user; fPass.text = password; fShelf.text = shelf
+        fUrl.text = url; fUser.text = user; fPass.text = password; fShelf.text = shelf; fFolder.text = folder
         sDelete.checked = deleteRemoved
         if (!working) { state_ = "idle"; message = "" }
         page = "settings"
@@ -117,10 +117,13 @@ Rectangle {
         c = setValue(c, "CALIBRE_USER", fUser.text.trim())
         c = setValue(c, "CALIBRE_PASSWORD", fPass.text)
         c = setValue(c, "CALIBRE_SHELF", fShelf.text.trim())
+        var fo = fFolder.text.trim().replace(/[\/"\\]/g, "") || "Calibre"
+        c = setValue(c, "LIBRARY_FOLDER", fo)
         c = setValue(c, "DELETE_REMOVED", sDelete.checked ? "yes" : "no")
         configText = c
         url = u; user = fUser.text.trim(); password = fPass.text; shelf = fShelf.text.trim()
         deleteRemoved = sDelete.checked
+        folder = fo; fFolder.text = fo
         fUrl.text = u
         if (!configured) {
             state_ = "error"
@@ -376,11 +379,21 @@ Rectangle {
                 inputHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
             }
         }
-        Field {
-            id: fShelf
+        Row {
             width: settings.width
-            label: "Shelf (name or number)"
-            placeholder: "reMarkable"
+            spacing: 4 * root.u
+            Field {
+                id: fShelf
+                width: (settings.width - 4 * root.u) / 2
+                label: "Shelf (name or number)"
+                placeholder: "reMarkable"
+            }
+            Field {
+                id: fFolder
+                width: (settings.width - 4 * root.u) / 2
+                label: "Folder on the reMarkable"
+                placeholder: "Calibre"
+            }
         }
 
         Row {
@@ -428,7 +441,7 @@ Rectangle {
             font.pixelSize: 2.8 * root.u
             color: "#555555"
             text: "The password is only stored on this reMarkable, in " + root.dataDir + "/config. " +
-                          "More settings (formats, folders) are in that file too."
+                          "More settings (formats, KOReader folder) are in that file too."
         }
     }
 }

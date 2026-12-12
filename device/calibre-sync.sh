@@ -97,7 +97,8 @@ t() {
     kept) m="%s kept (has notes)" ;;
     failed) m="%s failed" ;;
     noformat) m="%s without a usable format" ;;
-    restart) m="%s. Restarting the interface to show them ..." ;;
+    renamed) m="Folder renamed to \"%s\"" ;;
+    restart) m="%s. Restarting the interface to show it ..." ;;
     *) m="$k" ;;
   esac
   # shellcheck disable=SC2059
@@ -260,7 +261,7 @@ library_folder() {
   for m in "$XOCHITL_DIR"/*.metadata; do
     [ -f "$m" ] || continue
     grep -q '"type": *"CollectionType"' "$m" || continue
-    grep -q "\"visibleName\": *\"$want\"" "$m" || continue
+    grep -qF "\"visibleName\": \"$want\"" "$m" || continue
     grep -q '"parent": *""' "$m" || continue
     grep -q '"deleted": *true' "$m" && continue
     basename "$m" .metadata; return
@@ -381,8 +382,22 @@ if [ "$DELETE_REMOVED" = yes ]; then
   done < "$WORK/state.tsv"
 fi
 
+# 4b. The folder name changed in the settings? Rename the folder we made before.
+renamed=0
+f="$(sed -n 's/^#folder	//p' "$STATE" | head -n 1)"
+if [ -n "$f" ] && [ -f "$XOCHITL_DIR/$f.metadata" ]; then
+  want="$(json_str "$LIBRARY_FOLDER")"
+  if ! grep -qF "\"visibleName\": \"$want\"" "$XOCHITL_DIR/$f.metadata" 2>/dev/null; then
+    N="$want" awk -v ms="$(now_ms)" '
+      /"visibleName":/ { c = ($0 ~ /,[ \t]*$/) ? "," : ""; print "    \"visibleName\": \"" ENVIRON["N"] "\"" c; next }
+      /"lastModified":/ { c = ($0 ~ /,[ \t]*$/) ? "," : ""; print "    \"lastModified\": \"" ms "\"" c; next }
+      { print }' "$XOCHITL_DIR/$f.metadata" > "$WORK/folder.metadata" \
+      && mv "$WORK/folder.metadata" "$XOCHITL_DIR/$f.metadata" && renamed=1
+  fi
+fi
+
 added="$(wc -l < "$WORK/got.tsv" | tr -d ' ')"
-if [ "$added" = 0 ] && [ ! -s "$WORK/gone.tsv" ]; then
+if [ "$added" = 0 ] && [ ! -s "$WORK/gone.tsv" ] && [ "$renamed" = 0 ]; then
   # Nothing to change in the library; still drop state lines whose document is gone for good.
   msg="$(t nothing "$total")"
   [ "$failed" -gt 0 ] && msg="$msg $(t failed "$failed")."
@@ -453,13 +468,14 @@ done < "$WORK/got.tsv"
 { printf '#folder\t%s\n' "$folder"; cat "$WORK/state.new"; } > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 
 msg=""
-[ "$added" -gt 0 ] && msg="$(t added "$added")"
+[ "$renamed" = 1 ] && msg="$(t renamed "$LIBRARY_FOLDER")"
+[ "$added" -gt 0 ] && msg="${msg:+$msg, }$(t added "$added")"
 [ "$removed" -gt 0 ] && msg="${msg:+$msg, }$(t removed "$removed")"
 [ "$kept" -gt 0 ] && msg="${msg:+$msg, }$(t kept "$kept")"
 [ "$failed" -gt 0 ] && msg="${msg:+$msg, }$(t failed "$failed")"
 [ "$noformat" -gt 0 ] && msg="${msg:+$msg, }$(t noformat "$noformat")"
 
-if [ "$restart" = yes ] && { [ "$added" -gt 0 ] || [ "$removed" -gt 0 ]; }; then
+if [ "$restart" = yes ] && { [ "$added" -gt 0 ] || [ "$removed" -gt 0 ] || [ "$renamed" = 1 ]; }; then
   msg="$(t restart "$msg")"
   status done "$msg"
   mkdir -p "$DATA_DIR"

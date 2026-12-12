@@ -107,6 +107,15 @@ PY
 sync >/dev/null 2>&1
 check "new folder" [ "$(grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata | wc -l)" = 1 ]
 
+echo "--- folder renamed in the settings"
+echo 'LIBRARY_FOLDER="Boeken & zo"' >> "$tmp/data/config"
+out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
+check "rename reported" grep -q 'Folder renamed to "Boeken & zo"' <<<"$out"
+check "one folder, new name" [ "$(grep -l '"visibleName": "Boeken & zo"' "$tmp"/xochitl/*.metadata | wc -l)" = 1 ]
+check "no second folder" [ "$(grep -l '"CollectionType"' "$tmp"/xochitl/*.metadata | wc -l)" = 1 ]
+out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
+check "renamed only once" grep -q 'Everything is up to date' <<<"$out"
+
 echo "--- requests from the app"
 echo check > "$tmp/run/request"
 out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request 2>&1 || true)"; echo "$out" | tail -n 1

@@ -42,8 +42,9 @@ cd remarkable-calibre-sync
 This copies the app and the scripts and restarts the interface once.
 
 Then, on the reMarkable, open **Calibre sync** in AppLoad. The first time it shows the
-settings: fill in the Calibre-Web address (e.g. `http://192.168.1.10:8083`), your login
-and the shelf, and tap **Save and test**. It tells you right away whether it can reach
+settings: fill in the Calibre-Web address (e.g. `http://192.168.1.10:8083`), your login,
+the shelf and the folder name for the library (`Calibre` unless you change it), and tap
+**Save and test**. It tells you right away whether it can reach
 Calibre-Web and how many books are on the shelf; if the shelf name is wrong, it lists the
 shelves it found.
 
@@ -51,7 +52,7 @@ Back on the main screen, tap **Sync books**. When books were added or removed, t
 interface restarts after a few seconds so the library shows them.
 
 The settings are stored in `/home/root/.local/share/calibre-sync/config` (readable by root
-only). A few extra settings (formats, folder names) are only in that file; see
+only). A few extra settings (formats, the KOReader folder) are only in that file; see
 [config.example](config.example). Test from the command line with:
 
 ```sh
@@ -109,6 +110,8 @@ AppLoad app ──writes──> /run/calibre-sync/request  ("sync" or "check")
   `/home/root/koreader` or `/opt/koreader` exists. Set `KOREADER_LINKS` to `yes` or `no`
   in the config to decide yourself. Install KOReader later and the next new books get a
   link; books synced before that do not.
+- Change the folder name later and the next sync renames the existing folder; the books
+  stay in it.
 - "Has notes" means: pen strokes or highlights on the reMarkable, or highlights or notes
   in KOReader's `.sdr` folder.
 - Deleted a synced book on the reMarkable while it is still on the shelf? The next sync
