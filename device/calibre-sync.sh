@@ -88,6 +88,7 @@ t() {
     list) m="Reading shelf \"%s\" ..." ;;
     neterr) m="Cannot reach Calibre-Web (%s). Are you on the same network?" ;;
     autherr) m="Calibre-Web refused the login: check user name and password." ;;
+    encerr) m="Could not prepare the login on this device (base64 failed)." ;;
     checkok) m="Connection works. Shelf \"%s\" has %s book(s)." ;;
     down) m="Downloading %s/%s: %s" ;;
     apply) m="Updating the library ..." ;;
@@ -95,24 +96,25 @@ t() {
     added) m="%s new" ;;
     removed) m="%s removed" ;;
     kept) m="%s kept (has notes)" ;;
-    failed) m="%s failed" ;;
+    failed) m="%s failed (details: calibre-sync/sync.log)" ;;
     noformat) m="%s without a usable format" ;;
     renamed) m="Folder renamed to \"%s\"" ;;
-    restart) m="%s. Restarting the interface to show it ..." ;;
+    restart) m="%s. The app closes and the interface restarts to show the changes ..." ;;
     *) m="$k" ;;
   esac
   # shellcheck disable=SC2059
   printf "$m\n" "$@"
 }
 
-status() {  # status busy|done|error <message>
+status() {  # status busy|done|error <message> [restart]
   mkdir -p "$RUN_DIR"
-  printf '%s\n%s\n' "$1" "$2" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+  printf '%s\n%s\n%s\n' "$1" "$2" "${3:-}" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
   echo "$2" >&2
 }
 
 finish() {  # finish done|error <message>: status + persistent result, then exit
   status "$1" "$2"
+  log "$1: $2"
   if [ "$mode" = sync ]; then
     mkdir -p "$DATA_DIR"
     printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$2" "$1" > "$RESULT"
@@ -124,17 +126,29 @@ finish() {  # finish done|error <message>: status + persistent result, then exit
 }
 
 # ---------------------------------------------------------------- helpers
-# base64 of stdin, in awk (not every reMarkable has a base64 command).
+LOG="$DATA_DIR/sync.log"           # details of the last run, for when something fails
+log() { echo "$(date '+%H:%M:%S') $*" >> "$LOG"; }
+
+# base64 of stdin. Not every reMarkable has base64, openssl or od, so the last resort is
+# plain awk (byte values from a lookup table, in the C locale so a byte is a character).
 b64() {
-  od -An -v -tu1 | awk '
-    BEGIN { a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" }
-    { for (i = 1; i <= NF; i++) b[n++] = $i }
+  if command -v base64 >/dev/null 2>&1; then base64 | tr -d '\n'; echo; return; fi
+  if command -v openssl >/dev/null 2>&1; then openssl base64 -A; echo; return; fi
+  LC_ALL=C awk '
+    BEGIN {
+      a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+      for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
+      RS = "\001"   # read everything at once (credentials have no \001)
+    }
+    { s = s $0 }
     END {
-      for (i = 0; i < n; i += 3) {
-        x = b[i] * 65536 + (i + 1 < n ? b[i + 1] : 0) * 256 + (i + 2 < n ? b[i + 2] : 0)
+      n = length(s)
+      for (i = 1; i <= n; i += 3) {
+        b1 = ord[substr(s, i, 1)]; b2 = (i + 1 <= n) ? ord[substr(s, i + 1, 1)] : 0; b3 = (i + 2 <= n) ? ord[substr(s, i + 2, 1)] : 0
+        x = b1 * 65536 + b2 * 256 + b3
         o = o substr(a, int(x / 262144) % 64 + 1, 1) substr(a, int(x / 4096) % 64 + 1, 1)
-        o = o (i + 1 < n ? substr(a, int(x / 64) % 64 + 1, 1) : "=")
-        o = o (i + 2 < n ? substr(a, x % 64 + 1, 1) : "=")
+        o = o (i + 1 <= n ? substr(a, int(x / 64) % 64 + 1, 1) : "=")
+        o = o (i + 2 <= n ? substr(a, x % 64 + 1, 1) : "=")
       }
       print o
     }'
@@ -142,7 +156,8 @@ b64() {
 
 AUTH=""
 if [ -n "$CALIBRE_USER" ]; then
-  AUTH="Authorization: Basic $(printf '%s:%s' "$CALIBRE_USER" "$CALIBRE_PASSWORD" | b64)"
+  enc="$(printf '%s:%s' "$CALIBRE_USER" "$CALIBRE_PASSWORD" | b64)"
+  AUTH="Authorization: Basic $enc"
 fi
 
 # fetch <path or url> <outfile>: 0 when it worked; on failure the reason is in $WORK/err.
@@ -305,8 +320,10 @@ if ! mkdir "$RUN_DIR/lock" 2>/dev/null; then
 fi
 rm -rf "$WORK"; mkdir -p "$WORK"
 touch "$STATE"
+: > "$LOG"; log "calibre-sync $mode"
 
 if [ -z "$CALIBRE_URL" ] || [ -z "$CALIBRE_SHELF" ]; then finish error "$(t noconfig)"; fi
+if [ -n "$CALIBRE_USER" ] && [ -z "$enc" ]; then finish error "$(t encerr)"; fi
 
 # 1. Which shelf?
 status busy "$(t shelves)"
@@ -362,14 +379,20 @@ while IFS='	' read -r uuid title author fmt href; do
   status busy "$(t down "$i" "$todo" "$title")"
   out="$WORK/files/$uuid.$fmt"
   if fetch "$href" "$out" && [ -s "$out" ]; then
-    # An epub is a zip file and starts with "PK", a pdf with "%PDF".
-    magic="$(head -c 4 "$out")"
+    # An epub is a zip file and starts with "PK", a pdf with "%PDF". Read the start with
+    # the shell itself: not every reMarkable has "head -c".
+    magic=""
+    IFS= read -r magic < "$out" 2>/dev/null
     case "$fmt:$magic" in
       epub:PK*|pdf:%PDF*) printf '%s\t%s\t%s\t%s\n' "$uuid" "$title" "$author" "$fmt" >> "$WORK/got.tsv" ;;
-      *) failed=$((failed + 1)); rm -f "$out" ;;
+      *) failed=$((failed + 1))
+         log "not a $fmt file: $title ($(wc -c < "$out" | tr -d ' ') bytes, starts with: $(printf '%s' "$magic" | tr -cd '[:print:]' | cut -c1-40))"
+         rm -f "$out" ;;
     esac
   else
-    failed=$((failed + 1)); rm -f "$out"
+    failed=$((failed + 1))
+    log "download failed: $title ($href): $(tr '\n' ' ' < "$WORK/err" | cut -c1-200)"
+    rm -f "$out"
   fi
 done < "$WORK/new.tsv"
 touch "$WORK/got.tsv"
@@ -399,8 +422,7 @@ fi
 added="$(wc -l < "$WORK/got.tsv" | tr -d ' ')"
 if [ "$added" = 0 ] && [ ! -s "$WORK/gone.tsv" ] && [ "$renamed" = 0 ]; then
   # Nothing to change in the library; still drop state lines whose document is gone for good.
-  msg="$(t nothing "$total")"
-  [ "$failed" -gt 0 ] && msg="$msg $(t failed "$failed")."
+  if [ "$failed" -gt 0 ]; then msg="$(t failed "$failed")."; else msg="$(t nothing "$total")"; fi
   [ "$noformat" -gt 0 ] && msg="$msg $(t noformat "$noformat")."
   finish done "$msg"
 fi
@@ -477,12 +499,13 @@ msg=""
 
 if [ "$restart" = yes ] && { [ "$added" -gt 0 ] || [ "$removed" -gt 0 ] || [ "$renamed" = 1 ]; }; then
   msg="$(t restart "$msg")"
-  status done "$msg"
+  # "restart" tells the app to close itself: the interface only restarts once no app is open.
+  status done "$msg" restart
   mkdir -p "$DATA_DIR"
   printf '%s\n%s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$msg" done > "$RESULT"
   rm -rf "$WORK"; rmdir "$RUN_DIR/lock" 2>/dev/null
-  # Give the app a moment to show the message; the restart closes it.
-  sleep 3
+  # Give the app a moment to show the message and close.
+  sleep 4
   restart_ui
   exit 0
 fi

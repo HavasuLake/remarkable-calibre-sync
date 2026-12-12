@@ -157,7 +157,12 @@ Rectangle {
                 if (s === "busy" || s === "done" || s === "error") {
                     root.state_ = s
                     root.message = l[1] || ""
-                    if (s !== "busy") { poll.stop(); if (root.job === "sync") root.loadConfig() }
+                    if (s !== "busy") {
+                        poll.stop()
+                        if (root.job === "sync") root.loadConfig()
+                        // The sync restarts the interface; that waits until no app is open.
+                        if (s === "done" && l[2] === "restart") closeSoon.start()
+                    }
                     return
                 }
                 // Still our own "waiting": is anyone picking up the request?
@@ -170,6 +175,8 @@ Rectangle {
             })
         }
     }
+
+    Timer { id: closeSoon; interval: 2500; onTriggered: root.close() }
 
     Component.onCompleted: {
         loadConfig()
@@ -222,6 +229,7 @@ Rectangle {
             font.pixelSize: 3.8 * root.u
             color: "black"
             placeholderTextColor: "#888888"
+            passwordCharacter: "*"   // the reMarkable font may lack the default dot
             leftPadding: 2 * root.u
             background: Rectangle { color: "white"; border.width: 0.4 * root.u; border.color: "black" }
         }
@@ -243,15 +251,26 @@ Rectangle {
 
     MouseArea { anchors.fill: parent; onClicked: { root.forceActiveFocus(); Qt.inputMethod.hide() } }
 
-    Text {
-        text: "\u2715"
-        font.pixelSize: 6 * root.u
-        color: "black"
+    // Close button, drawn (the reMarkable font has no "x" symbol glyph).
+    Item {
+        width: 6 * root.u
+        height: 6 * root.u
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 4 * root.u
+        anchors.margins: 5 * root.u
         visible: !Qt.inputMethod.visible
-        MouseArea { anchors.fill: parent; anchors.margins: -3 * root.u; onClicked: root.close() }
+        Repeater {
+            model: [45, -45]
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 1.3
+                height: 0.8 * root.u
+                radius: height / 2
+                color: "black"
+                rotation: modelData
+            }
+        }
+        MouseArea { anchors.fill: parent; anchors.margins: -4 * root.u; onClicked: root.close() }
     }
     Btn {
         z: 10
@@ -341,7 +360,7 @@ Rectangle {
         color: "#555555"
         text: "New books go to the \"" + root.folder + "\" folder in your library and, if KOReader is " +
                       "installed, under their title to its Calibre folder. When something changes, " +
-                      "the interface restarts briefly."
+                      "the app closes and the interface restarts briefly."
     }
 
     // ---- settings page (kept in the top half: the keyboard covers the bottom)
