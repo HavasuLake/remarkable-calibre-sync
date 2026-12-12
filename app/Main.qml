@@ -336,8 +336,9 @@ Rectangle {
         wrapMode: Text.Wrap
         font.pixelSize: 3 * root.u
         color: "#555555"
-        text: "New books go to the \"" + root.folder + "\" folder in your library and, under their title, " +
-                      "to the Calibre folder for KOReader. When something changes, the interface restarts briefly."
+        text: "New books go to the \"" + root.folder + "\" folder in your library and, if KOReader is " +
+                      "installed, under their title to its Calibre folder. When something changes, " +
+                      "the interface restarts briefly."
     }
 
     // ---- settings page (kept in the top half: the keyboard covers the bottom)

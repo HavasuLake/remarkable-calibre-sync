@@ -4,7 +4,8 @@
 # Every book on the shelf ends up
 #   - in the normal reMarkable library, in a folder (LIBRARY_FOLDER), and
 #   - in KOREADER_DIR as "Title - Author.epub", a link to the same file, so KOReader
-#     finds it under a readable name. One copy, visible in two places.
+#     finds it under a readable name. One copy, visible in two places. Only when
+#     KOReader is installed (KOREADER_LINKS=auto) or always (yes) or never (no).
 #
 # Books that left the shelf are removed again (DELETE_REMOVED=yes), unless you wrote or
 # highlighted in them: those stay, as your own document.
@@ -47,6 +48,7 @@ CALIBRE_SHELF=""
 FORMATS="epub pdf"
 LIBRARY_FOLDER="Calibre"
 KOREADER_DIR="/home/root/Calibre"
+KOREADER_LINKS="auto"
 DELETE_REMOVED="yes"
 if [ "$mode" = request ]; then
   # Read and remove the request first, so the path unit does not fire again.
@@ -59,6 +61,20 @@ if [ -f "$CONFIG" ]; then
   . "$CONFIG"
 fi
 CALIBRE_URL="${CALIBRE_URL%/}"
+
+# KOReader links: with "auto" only when KOReader is installed (as an AppLoad app or on its
+# own). Links made earlier are still cleaned up when a book leaves the shelf.
+koreader_installed() {
+  for d in /home/root/xovi/exthome/appload/koreader /home/root/koreader /opt/koreader; do
+    [ -d "$d" ] && return 0
+  done
+  return 1
+}
+case "$KOREADER_LINKS" in
+  yes) make_links=yes ;;
+  no) make_links=no ;;
+  *) if koreader_installed; then make_links=yes; else make_links=no; fi ;;
+esac
 
 # ---------------------------------------------------------------- messages
 # t <key> [args...]: one line of text.
@@ -377,7 +393,7 @@ fi
 # 5. Change the library.
 status busy "$(t apply)"
 folder="$(library_folder)"
-mkdir -p "$KOREADER_DIR"
+[ "$make_links" = yes ] && mkdir -p "$KOREADER_DIR"
 removed=0; kept=0
 cp "$WORK/state.tsv" "$WORK/state.new"
 
@@ -386,7 +402,7 @@ while IFS='	' read -r uuid rmid link title; do
     kept=$((kept + 1))
   else
     rm -rf "${XOCHITL_DIR:?}/$rmid" "$XOCHITL_DIR/$rmid".*
-    [ -n "$link" ] && rm -rf "$KOREADER_DIR/$link" "$KOREADER_DIR/${link%.*}.sdr"
+    [ -n "$link" ] && [ "$link" != - ] && rm -rf "$KOREADER_DIR/$link" "$KOREADER_DIR/${link%.*}.sdr"
     removed=$((removed + 1))
   fi
   # Either way it is no longer ours to manage.
@@ -396,7 +412,7 @@ done < "$WORK/gone.tsv"
 while IFS='	' read -r uuid title author fmt; do
   # Re-added after you deleted it on the reMarkable: clean up the old link first.
   old="$(awk -F '\t' -v u="$uuid" '$1 == u { print $3; exit }' "$WORK/state.new")"
-  [ -n "$old" ] && rm -f "$KOREADER_DIR/$old"
+  [ -n "$old" ] && [ "$old" != - ] && rm -f "$KOREADER_DIR/$old"
   awk -F '\t' -v u="$uuid" '$1 != u' "$WORK/state.new" > "$WORK/state.tmp" && mv "$WORK/state.tmp" "$WORK/state.new"
 
   rmid="$(new_uuid)"
@@ -422,12 +438,15 @@ while IFS='	' read -r uuid title author fmt; do
 JSON
   printf '{\n    "fileType": "%s"\n}\n' "$fmt" > "$XOCHITL_DIR/$rmid.content"
 
-  [ "$author" = _ ] && author=""
-  base="$(safe_name "$title${author:+ - $author}")"
-  [ -n "$base" ] || base="$uuid"
-  link="$base.$fmt"; n=2
-  while [ -e "$KOREADER_DIR/$link" ] || [ -L "$KOREADER_DIR/$link" ]; do link="$base ($n).$fmt"; n=$((n + 1)); done
-  ln -s "$XOCHITL_DIR/$rmid.$fmt" "$KOREADER_DIR/$link"
+  link=-   # "-" = no link (an empty field would break reading the state)
+  if [ "$make_links" = yes ]; then
+    [ "$author" = _ ] && author=""
+    base="$(safe_name "$title${author:+ - $author}")"
+    [ -n "$base" ] || base="$uuid"
+    link="$base.$fmt"; n=2
+    while [ -e "$KOREADER_DIR/$link" ] || [ -L "$KOREADER_DIR/$link" ]; do link="$base ($n).$fmt"; n=$((n + 1)); done
+    ln -s "$XOCHITL_DIR/$rmid.$fmt" "$KOREADER_DIR/$link"
+  fi
   printf '%s\t%s\t%s\t%s\n' "$uuid" "$rmid" "$link" "$title" >> "$WORK/state.new"
 done < "$WORK/got.tsv"
 

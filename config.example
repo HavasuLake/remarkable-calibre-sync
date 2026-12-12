@@ -23,6 +23,9 @@ LIBRARY_FOLDER="Calibre"
 # Folder where KOReader finds the same books under "Title - Author.epub".
 KOREADER_DIR="/home/root/Calibre"
 
+# auto: make those KOReader links only when KOReader is installed.  yes / no: always / never.
+KOREADER_LINKS="auto"
+
 # yes: a book you take off the shelf is removed from the reMarkable too, unless you wrote
 #      or highlighted in it (then it stays, as your own document).
 # no:  never remove anything.

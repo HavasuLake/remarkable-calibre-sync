@@ -37,6 +37,7 @@ CALIBRE_USER="anna"
 CALIBRE_PASSWORD='geheim:&é'
 CALIBRE_SHELF="remarkable"
 KOREADER_DIR="$tmp/books"
+KOREADER_LINKS="yes"
 CONF
 
 sync() { PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --no-restart "$@"; }
@@ -115,6 +116,31 @@ echo sync > "$tmp/run/request"
 out="$(PATH="$tmp/bin" "$tmp/bin/sh" "$here/device/calibre-sync.sh" --from-request --no-restart 2>&1 || true)"; echo "$out" | tail -n 1
 check "sync request runs a sync" grep -q 'Everything is up to date' <<<"$out"
 check "config made private" [ "$(stat -c %a "$tmp/data/config")" = 600 ]
+
+echo "--- without KOReader: library only"
+sed -i 's/^KOREADER_LINKS=.*/KOREADER_LINKS="no"/' "$tmp/data/config"
+python3 - "$tmp/shelf.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+s = d["shelves"][2]["books"]
+s.append({"id": 17, "uuid": "u-17", "title": "Zeventien", "authors": ["Z"], "formats": ["epub"]})
+s[:] = [b for b in s if b["id"] != 16]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
+check "added without a link" grep -q '1 new, 1 removed' <<<"$out"
+check "no KOReader link made" [ ! -e "$tmp/books/Zeventien - Z.epub" ]
+check "in the library" grep -q '"visibleName": "Zeventien"' "$tmp"/xochitl/*.metadata
+python3 - "$tmp/shelf.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+s = d["shelves"][2]["books"]
+s[:] = [b for b in s if b["id"] != 17]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+out="$(sync 2>&1 || true)"; echo "$out" | tail -n 1
+check "book without link removed" grep -q '1 removed' <<<"$out"
+check "state still readable" [ "$(grep -c '^u-' "$tmp/data/state.tsv")" = 2 ]
 
 echo "--- errors"
 sed -i 's/^CALIBRE_PASSWORD=.*/CALIBRE_PASSWORD="fout"/' "$tmp/data/config"

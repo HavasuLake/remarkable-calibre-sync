@@ -6,8 +6,9 @@ in AppLoad. Like Calibre-Web's Kobo sync, but for the reMarkable.
 <img src="docs/screenshot.png" width="720" alt="The Calibre sync app: the sync button and the settings">
 
 - Every book on the shelf lands in the normal **reMarkable library**, in a folder
-  (default `Calibre`), and in a **KOReader** folder (default `/home/root/Calibre`) as
-  `Title - Author.epub`. It is one file, visible in both places.
+  (default `Calibre`). If **KOReader** is installed, it also shows up in a KOReader folder
+  (default `/home/root/Calibre`) as `Title - Author.epub`. It is one file, visible in
+  both places. Without KOReader you only get the library folder.
 - Take a book off the shelf and the next sync removes it from the reMarkable too, unless
   you wrote or highlighted in it. Then it stays, as your own document. (Set
   `DELETE_REMOVED="no"` to never remove anything.)
@@ -104,6 +105,10 @@ AppLoad app ──writes──> /run/calibre-sync/request  ("sync" or "check")
   (`/home/root/.local/share/remarkable/xochitl`) with a `.metadata` and `.content` file;
   the interface picks them up after a restart. What the tool manages is listed in
   `state.tsv` next to the config; anything else in your library is never touched.
+- KOReader counts as installed when `/home/root/xovi/exthome/appload/koreader`,
+  `/home/root/koreader` or `/opt/koreader` exists. Set `KOREADER_LINKS` to `yes` or `no`
+  in the config to decide yourself. Install KOReader later and the next new books get a
+  link; books synced before that do not.
 - "Has notes" means: pen strokes or highlights on the reMarkable, or highlights or notes
   in KOReader's `.sdr` folder.
 - Deleted a synced book on the reMarkable while it is still on the shelf? The next sync
